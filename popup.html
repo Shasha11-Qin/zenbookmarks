@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZenBookmarks</title>
+    <link rel="stylesheet" href="popup.css" />
+</head>
+
+<body>
+    <div class="app">
+
+        <!-- Search Header -->
+        <div class="search-container">
+            <div class="search-wrapper">
+                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input type="text" id="search-input" class="search-input" placeholder="搜索书签..." />
+            </div>
+            <button id="btn-add-category-header" class="btn-icon btn-add-header" title="添加新分类（文件夹）">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                        d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z">
+                    </path>
+                    <line x1="12" y1="10" x2="12" y2="16"></line>
+                    <line x1="9" y1="13" x2="15" y2="13"></line>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Categories Grid -->
+        <div id="categories-grid" class="categories-grid">
+            <!-- Categories are rendered dynamically by popup.js -->
+        </div>
+
+        <!-- Add Category Modal (New replacement for inline form) -->
+        <div id="category-modal" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">新建分类</h2>
+                    <button id="btn-close-cat-modal" class="btn-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 6 6 18"></path>
+                            <path d="m6 6 12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label-sm" for="new-category-input">分类名称</label>
+                        <input type="text" id="new-category-input" class="form-input" placeholder="例如: 工作、娱乐" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="btn-cancel-category" class="btn btn-ghost">取消</button>
+                    <button id="btn-confirm-category" class="btn btn-primary">创建分类</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Bookmark Modal (hidden by default) -->
+        <div id="bookmark-modal" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">添加书签</h2>
+                    <button id="btn-close-modal" class="btn-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 6 6 18"></path>
+                            <path d="m6 6 12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label-sm" for="bookmark-title-input">标题</label>
+                        <input type="text" id="bookmark-title-input" class="form-input" placeholder="例如: GitHub" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label-sm" for="bookmark-url-input">网址 (URL)</label>
+                        <input type="text" id="bookmark-url-input" class="form-input" placeholder="例如: github.com" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="btn-cancel-bookmark" class="btn btn-ghost">取消</button>
+                    <button id="btn-confirm-bookmark" class="btn btn-primary">添加书签</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+
+</html>
