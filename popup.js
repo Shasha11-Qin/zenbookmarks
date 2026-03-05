@@ -4,6 +4,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+
     // ========== Fallback Data (for non-extension environments) ==========
     const FALLBACK_DATA = [
         {
@@ -111,6 +112,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnConfirmCategory = document.getElementById('btn-confirm-category');
     const newCategoryInput = document.getElementById('new-category-input');
 
+    // Pagination
+    const pageIndicator = document.getElementById('page-indicator');
+    const btnPrevPage = document.getElementById('btn-prev-page');
+    const btnNextPage = document.getElementById('btn-next-page');
+
+
     const bookmarkModal = document.getElementById('bookmark-modal');
     const bookmarkTitleInput = document.getElementById('bookmark-title-input');
     const bookmarkUrlInput = document.getElementById('bookmark-url-input');
@@ -119,8 +126,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnConfirmBookmark = document.getElementById('btn-confirm-bookmark');
 
     // ========== State ==========
-    let categories = [];
+    let categories = []; // All categories (fetched from Chrome)
+    let displayCategories = []; // Combined and ordered categories (including Recent)
+    let currentPage = 0;
+    const ITEMS_PER_PAGE = 4;
     let activeAddBookmarkCategoryId = null;
+    let draggedCategoryId = null;
 
     // ========== Storage Helpers ==========
     // Use chrome.storage.local when running as extension, fall back to localStorage for dev.
@@ -175,58 +186,112 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCategories() {
         const query = searchInput.value.trim();
-        const filtered = getFilteredCategories(query);
+        let filtered = displayCategories;
 
-        // Clear all categories
+        if (query) {
+            const q = query.toLowerCase();
+            filtered = displayCategories.map(cat => ({
+                ...cat,
+                bookmarks: cat.bookmarks.filter(b =>
+                    b.title.toLowerCase().includes(q) ||
+                    b.url.toLowerCase().includes(q)
+                )
+            })).filter(cat => cat.bookmarks.length > 0 || cat.name.toLowerCase().includes(q));
+        }
+
+        // Pagination for non-search mode
+        const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
+        if (!query) {
+            const start = currentPage * ITEMS_PER_PAGE;
+            filtered = filtered.slice(start, start + ITEMS_PER_PAGE);
+        }
+
+        updatePaginationUI(totalPages);
+
+        // Clear and Render
+        categoriesGrid.className = 'categories-grid';
         categoriesGrid.innerHTML = '';
 
         filtered.forEach((category, idx) => {
             const card = document.createElement('div');
             card.className = 'category-card';
             card.dataset.id = category.id;
-            card.style.animationDelay = `${idx * 0.04}s`;
 
-            // Drag & Drop for Category (Drop Target)
+            // Header (Draggable Handle)
+            const header = document.createElement('div');
+            header.className = 'category-header';
+            header.draggable = !query; // Only draggable when not searching
+
+            header.addEventListener('dragstart', (e) => {
+                draggedCategoryId = category.id;
+                card.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+
+            header.addEventListener('dragend', () => {
+                card.classList.remove('dragging');
+                draggedCategoryId = null;
+                const allCards = categoriesGrid.querySelectorAll('.category-card');
+                allCards.forEach(c => c.classList.remove('drag-over'));
+            });
+
             card.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                card.classList.add('drag-over');
+                if (draggedCategoryId && draggedCategoryId !== category.id) {
+                    card.classList.add('drag-over');
+                }
             });
+
             card.addEventListener('dragleave', () => {
                 card.classList.remove('drag-over');
             });
+
             card.addEventListener('drop', (e) => {
                 e.preventDefault();
                 card.classList.remove('drag-over');
-                const bookmarkId = e.dataTransfer.getData('text/plain');
-                const targetCategoryId = card.dataset.id;
-                moveBookmark(bookmarkId, targetCategoryId);
-            });
 
-            // Header
-            const header = document.createElement('div');
-            header.className = 'category-header';
+                // Handle Item Bookmark Drop (from old logic) or Category Reorder
+                const bookmarkId = e.dataTransfer.getData('text/plain');
+                if (bookmarkId && !draggedCategoryId) {
+                    moveBookmark(bookmarkId, category.id);
+                } else if (draggedCategoryId && draggedCategoryId !== category.id) {
+                    reorderCategories(draggedCategoryId, category.id);
+                }
+            });
 
             const nameEl = document.createElement('h2');
             nameEl.className = 'category-name';
             nameEl.textContent = category.name;
 
+            // Rename logic (disabled for Recent)
+            if (category.id !== 'recent-bookmarks') {
+                nameEl.title = '点击重命名';
+                nameEl.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Prevent drag start
+                    startRename(category.id, nameEl);
+                });
+            }
+
             const actions = document.createElement('div');
             actions.className = 'category-actions';
 
-            const addBtn = document.createElement('button');
-            addBtn.className = 'btn-icon btn-icon-add';
-            addBtn.innerHTML = iconPlus(20);
-            addBtn.title = '添加书签';
-            addBtn.addEventListener('click', () => openBookmarkModal(category.id));
+            if (category.id !== 'recent-bookmarks') {
+                const addBtn = document.createElement('button');
+                addBtn.className = 'btn-icon btn-icon-add';
+                addBtn.innerHTML = iconPlus(20);
+                addBtn.title = '添加书签';
+                addBtn.addEventListener('click', () => openBookmarkModal(category.id));
 
-            const deleteBtn = document.createElement('button');
-            deleteBtn.className = 'btn-icon btn-icon-delete';
-            deleteBtn.innerHTML = iconTrash(16);
-            deleteBtn.title = '删除分类';
-            deleteBtn.addEventListener('click', () => deleteCategory(category.id));
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-icon btn-icon-delete';
+                deleteBtn.innerHTML = iconTrash(16);
+                deleteBtn.title = '删除分类';
+                deleteBtn.addEventListener('click', () => deleteCategory(category.id));
 
-            actions.appendChild(addBtn);
-            actions.appendChild(deleteBtn);
+                actions.appendChild(addBtn);
+                actions.appendChild(deleteBtn);
+            }
+
             header.appendChild(nameEl);
             header.appendChild(actions);
             card.appendChild(header);
@@ -247,14 +312,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     item.draggable = true;
                     item.dataset.id = bookmark.id;
 
-                    // Drag Start
                     item.addEventListener('dragstart', (e) => {
+                        e.stopPropagation(); // Prevent category drag
                         e.dataTransfer.setData('text/plain', bookmark.id);
                         item.classList.add('dragging');
                     });
-                    item.addEventListener('dragend', () => {
-                        item.classList.remove('dragging');
-                    });
+                    item.addEventListener('dragend', () => item.classList.remove('dragging'));
 
                     item.addEventListener('click', () => {
                         chrome?.tabs?.create ? chrome.tabs.create({ url: bookmark.url }) : window.open(bookmark.url, '_blank');
@@ -262,14 +325,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const info = document.createElement('div');
                     info.className = 'bookmark-info';
-
                     const iconWrap = document.createElement('div');
                     iconWrap.className = 'bookmark-icon-wrapper';
 
                     if (bookmark.icon) {
                         const img = document.createElement('img');
                         img.src = bookmark.icon;
-                        img.alt = bookmark.title;
                         img.referrerPolicy = 'no-referrer';
                         img.addEventListener('error', () => {
                             img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(bookmark.title)}&background=random&size=64`;
@@ -292,20 +353,83 @@ document.addEventListener('DOMContentLoaded', () => {
                     const delBtn = document.createElement('button');
                     delBtn.className = 'btn-icon btn-icon-delete bookmark-delete';
                     delBtn.innerHTML = iconTrash(16);
-                    delBtn.title = '删除书签';
                     delBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         deleteBookmark(category.id, bookmark.id);
                     });
 
                     item.appendChild(info);
-                    item.appendChild(delBtn);
+                    if (category.id !== 'recent-bookmarks') item.appendChild(delBtn);
                     body.appendChild(item);
                 });
             }
 
             card.appendChild(body);
             categoriesGrid.appendChild(card);
+        });
+    }
+
+    function updatePaginationUI(totalPages) {
+        pageIndicator.textContent = `${currentPage + 1}/${Math.max(1, totalPages)}`;
+        btnPrevPage.disabled = currentPage === 0;
+        btnNextPage.disabled = currentPage >= totalPages - 1;
+
+        if (totalPages <= 1) {
+            btnPrevPage.style.display = 'none';
+            btnNextPage.style.display = 'none';
+            pageIndicator.style.display = 'none';
+        } else {
+            btnPrevPage.style.display = 'flex';
+            btnNextPage.style.display = 'flex';
+            pageIndicator.style.display = 'block';
+        }
+    }
+
+    async function reorderCategories(fromId, toId) {
+        const fromIdx = displayCategories.findIndex(c => c.id === fromId);
+        const toIdx = displayCategories.findIndex(c => c.id === toId);
+        if (fromIdx === -1 || toIdx === -1) return;
+
+        const [moved] = displayCategories.splice(fromIdx, 1);
+        displayCategories.splice(toIdx, 0, moved);
+
+        const orderIds = displayCategories.map(c => c.id);
+        await storage.set('category_order', orderIds);
+        renderCategories();
+    }
+
+    function startRename(categoryId, nameEl) {
+        const oldName = nameEl.textContent;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'category-name-input';
+        input.value = oldName;
+
+        nameEl.replaceWith(input);
+        input.focus();
+        input.select();
+
+        const finishRename = async () => {
+            const newName = input.value.trim();
+            if (newName && newName !== oldName) {
+                if (typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.update) {
+                    chrome.bookmarks.update(categoryId, { title: newName }, () => saveAndRender());
+                } else {
+                    const cat = displayCategories.find(c => c.id === categoryId);
+                    if (cat) cat.name = newName;
+                    renderCategories();
+                }
+            } else {
+                input.replaceWith(nameEl);
+            }
+        };
+
+        input.addEventListener('blur', finishRename);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') finishRename();
+            if (e.key === 'Escape') {
+                input.replaceWith(nameEl);
+            }
         });
     }
 
@@ -447,6 +571,66 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function loadRecentBookmarks(count = 10) {
+        return new Promise((resolve) => {
+            if (typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.getRecent) {
+                chrome.bookmarks.getRecent(count, (results) => {
+                    const mapped = results.map(child => {
+                        let domain = '';
+                        try { domain = new URL(child.url).hostname; } catch { domain = ''; }
+                        return {
+                            id: child.id,
+                            title: child.title || '未命名',
+                            url: child.url,
+                            icon: domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : ''
+                        };
+                    });
+                    resolve(mapped);
+                });
+            } else {
+                resolve([]);
+            }
+        });
+    }
+
+
+    // ========== Recent & AI Recommendations Logic ==========
+    async function refreshDisplayCategories() {
+        const recent = await loadRecentBookmarks(10);
+        const chromeCats = await loadChromeBookmarks();
+
+        const recentCategory = {
+            id: 'recent-bookmarks',
+            name: '最近使用',
+            bookmarks: recent
+        };
+
+        let combined = [recentCategory, ...chromeCats];
+
+        // Apply saved order
+        const savedOrder = await storage.get('category_order');
+        if (savedOrder && Array.isArray(savedOrder)) {
+            const ordered = [];
+            savedOrder.forEach(id => {
+                const cat = combined.find(c => c.id === id);
+                if (cat) ordered.push(cat);
+            });
+            // Add any new categories that weren't in the saved order
+            combined.forEach(cat => {
+                if (!ordered.find(o => o.id === cat.id)) ordered.push(cat);
+            });
+            combined = ordered;
+        }
+
+        displayCategories = combined;
+    }
+
+
+    async function saveAndRender() {
+        await refreshDisplayCategories();
+        renderCategories();
+    }
+
     // ========== UI Toggles ==========
     function openCategoryModal() {
         newCategoryInput.value = '';
@@ -473,13 +657,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ========== Event Bindings ==========
     // Search
-    searchInput.addEventListener('input', () => renderCategories());
+    searchInput.addEventListener('input', () => {
+        currentPage = 0;
+        renderCategories();
+    });
+
+    // Pagination
+    btnPrevPage.addEventListener('click', () => {
+        if (currentPage > 0) {
+            currentPage--;
+            categoriesGrid.style.opacity = '0';
+            setTimeout(() => {
+                renderCategories();
+                categoriesGrid.className = 'categories-grid slide-right';
+                categoriesGrid.style.opacity = '1';
+            }, 150);
+        }
+    });
+
+    btnNextPage.addEventListener('click', () => {
+        const totalPages = Math.ceil(displayCategories.length / ITEMS_PER_PAGE);
+        if (currentPage < totalPages - 1) {
+            currentPage++;
+            categoriesGrid.style.opacity = '0';
+            setTimeout(() => {
+                renderCategories();
+                categoriesGrid.className = 'categories-grid slide-left';
+                categoriesGrid.style.opacity = '1';
+            }, 150);
+        }
+    });
+
 
     // Add Category
     btnAddCategoryHeader.addEventListener('click', openCategoryModal);
     btnCloseCatModal.addEventListener('click', closeCategoryModal);
     btnCancelCategory.addEventListener('click', closeCategoryModal);
     btnConfirmCategory.addEventListener('click', addCategory);
+
+    // ... (Add listener for category modal Enter)
     newCategoryInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') addCategory();
         if (e.key === 'Escape') closeCategoryModal();
@@ -505,15 +721,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ========== Init ==========
     async function init() {
-        try {
-            categories = await loadChromeBookmarks();
-            console.log(`Loaded ${categories.length} categories from Chrome`);
-        } catch (err) {
-            console.log('Using fallback data:', err);
-            const saved = await storage.get('zen_bookmarks');
-            categories = saved || FALLBACK_DATA;
-        }
-        renderCategories();
+        await saveAndRender();
+        console.log('ZenBookmarks initialized with pagination and reordering');
     }
 
     init();

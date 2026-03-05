@@ -87,16 +87,28 @@ body {
 
 /* ---------- Search ---------- */
 .search-container {
-  margin-bottom: 40px;
+  margin-bottom: 24px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  position: relative;
+  min-height: 48px;
 }
 
 .search-wrapper {
   position: relative;
   width: 480px;
+  z-index: 1;
+}
+
+.header-actions {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .search-icon {
@@ -152,26 +164,84 @@ body {
 .btn-add-header:hover {
   background: var(--bg-hover-strong);
   color: #8b5cf6;
-  /* 明确的紫色提示：文件夹管理 */
   border-color: #8b5cf6;
   transform: scale(1.05);
 }
 
-/* 特定于添加书签按钮的颜色区分 */
-.btn-icon-add:hover {
-  color: #06b6d4;
-  /* 青蓝色提示：互联网/书签链接 */
-  border-color: #06b6d4;
-  background: var(--bg-hover-brand);
+.btn-add-header:hover {
+  background: var(--bg-hover-strong);
+  color: #8b5cf6;
+  border-color: #8b5cf6;
+  transform: scale(1.05);
 }
 
-/* ---------- Categories Grid ---------- */
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+}
+
+#page-indicator {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 40px;
+  text-align: center;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+
+/* ---------- Categories Grid & Animations ---------- */
 .categories-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 32px 40px;
   margin-bottom: 32px;
+  transition: opacity 0.2s ease;
+  will-change: transform, opacity;
 }
+
+.slide-left {
+  animation: slideLeft 0.3s forwards;
+}
+
+.slide-right {
+  animation: slideRight 0.3s forwards;
+}
+
+@keyframes slideLeft {
+  0% {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideRight {
+  0% {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+
 
 /* ---------- Category Card ---------- */
 .category-card {
@@ -200,8 +270,26 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 12px 0;
-  border-bottom: none;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-md);
+  margin-bottom: 8px;
+  cursor: grab;
+  transition: background var(--transition), transform var(--transition);
+}
+
+.category-header:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.category-card.dragging {
+  opacity: 0.5;
+  transform: scale(1.02);
+}
+
+.category-card.drag-over {
+  border-left: 3px solid var(--accent);
+  padding-left: 9px;
 }
 
 .category-name {
@@ -209,6 +297,18 @@ body {
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 0.01em;
+}
+
+.category-name-input {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 2px 6px;
+  width: 120px;
+  outline: none;
 }
 
 .category-actions {
