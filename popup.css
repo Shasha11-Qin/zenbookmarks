@@ -675,3 +675,69 @@ body {
   padding: 16px 20px;
   background: rgba(30, 32, 40, 0.4);
 }
+
+/* ---------- Context Menu ---------- */
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  width: 180px;
+  overflow: hidden;
+  animation: contextMenuIn 0.15s ease-out;
+}
+
+@keyframes contextMenuIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.context-menu-header {
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border-faint);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.context-menu-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.context-menu-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-menu-item:hover {
+  background: var(--bg-hover-strong);
+  color: var(--text-primary);
+  padding-left: 16px;
+}
+
+.context-menu-item.active {
+  color: var(--accent-hover);
+  background: var(--accent-glow);
+}

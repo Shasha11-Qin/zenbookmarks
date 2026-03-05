@@ -125,6 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCancelBookmark = document.getElementById('btn-cancel-bookmark');
     const btnConfirmBookmark = document.getElementById('btn-confirm-bookmark');
 
+    // Context Menu
+    const contextMenu = document.getElementById('context-menu');
+    const contextMenuList = document.getElementById('context-menu-list');
+
     // ========== State ==========
     let categories = []; // All categories (fetched from Chrome)
     let displayCategories = []; // Combined and ordered categories (including Recent)
@@ -132,6 +136,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const ITEMS_PER_PAGE = 4;
     let activeAddBookmarkCategoryId = null;
     let draggedCategoryId = null;
+    let activeRightClickedBookmarkId = null;
+    let activeRightClickedCategoryId = null;
 
     // ========== Storage Helpers ==========
     // Use chrome.storage.local when running as extension, fall back to localStorage for dev.
@@ -321,6 +327,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     item.addEventListener('click', () => {
                         chrome?.tabs?.create ? chrome.tabs.create({ url: bookmark.url }) : window.open(bookmark.url, '_blank');
+                    });
+
+                    // Right-click to move
+                    item.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        showContextMenu(e, bookmark.id, category.id);
                     });
 
                     const info = document.createElement('div');
@@ -598,6 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function refreshDisplayCategories() {
         const recent = await loadRecentBookmarks(10);
         const chromeCats = await loadChromeBookmarks();
+        categories = chromeCats; // Update the global categories state
 
         const recentCategory = {
             id: 'recent-bookmarks',
@@ -653,6 +667,66 @@ document.addEventListener('DOMContentLoaded', () => {
     function closeBookmarkModal() {
         activeAddBookmarkCategoryId = null;
         bookmarkModal.classList.add('hidden');
+    }
+
+    // ========== Context Menu Logic ==========
+    function showContextMenu(e, bookmarkId, categoryId) {
+        activeRightClickedBookmarkId = bookmarkId;
+        activeRightClickedCategoryId = categoryId;
+
+        populateContextMenu();
+
+        contextMenu.classList.remove('hidden');
+
+        // Position menu
+        const menuWidth = 180;
+        const menuHeight = contextMenu.offsetHeight || 200;
+        const pageWidth = window.innerWidth;
+        const pageHeight = window.innerHeight;
+
+        let x = e.clientX;
+        let y = e.clientY;
+
+        if (x + menuWidth > pageWidth) x = pageWidth - menuWidth - 10;
+        if (y + menuHeight > pageHeight) y = pageHeight - menuHeight - 10;
+
+        contextMenu.style.left = `${x}px`;
+        contextMenu.style.top = `${y}px`;
+    }
+
+    function closeContextMenu() {
+        contextMenu.classList.add('hidden');
+        activeRightClickedBookmarkId = null;
+        activeRightClickedCategoryId = null;
+    }
+
+    function populateContextMenu() {
+        contextMenuList.innerHTML = '';
+
+        // Filter out logical categories and current category
+        const folders = categories.filter(c => c.id !== 'recent-bookmarks' && c.id !== activeRightClickedCategoryId);
+
+        if (folders.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'context-menu-item';
+            empty.textContent = '没有其他分组';
+            empty.style.opacity = '0.5';
+            empty.style.cursor = 'default';
+            contextMenuList.appendChild(empty);
+            return;
+        }
+
+        folders.forEach(folder => {
+            const item = document.createElement('div');
+            item.className = 'context-menu-item';
+            item.textContent = folder.name;
+            item.title = `移动到 ${folder.name}`;
+            item.addEventListener('click', () => {
+                moveBookmark(activeRightClickedBookmarkId, folder.id);
+                closeContextMenu();
+            });
+            contextMenuList.appendChild(item);
+        });
     }
 
     // ========== Event Bindings ==========
@@ -718,6 +792,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    // Close context menu on any click outside
+    document.addEventListener('click', (e) => {
+        if (!contextMenu.contains(e.target)) {
+            closeContextMenu();
+        }
+    });
+
+    // Close context menu on scroll
+    window.addEventListener('scroll', closeContextMenu, true);
 
     // ========== Init ==========
     async function init() {
